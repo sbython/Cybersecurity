@@ -1,8 +1,28 @@
 #! /usr/bin/env python3
 import requests
+# from crawler import Spider
+import argparse
+
 from crawler import Spider
+
+
 if __name__ == "__main__":
-    url = "https://example.com"
-    spider = Spider(url)
-    soup = spider.run()
-    print(soup.prettify())
+    parser = argparse.ArgumentParser(description="Web Crawler")
+    parser.add_argument("url", help="The URL to crawl")
+    parser.add_argument('-r', action='store_true', help="Recursively crawl links")
+    parser.add_argument("-l", type=int, default=5, help="Maximum depth for recursive crawling")
+    parser.add_argument("-p",help="Path to save the crawled data", default="./data/")
+    args = parser.parse_args()  
+
+    print("Starting the web crawler...")
+    print("Crawling URL:", args.url)
+    print("Recursively crawl links:", args.r)
+    print("Maximum depth for recursive crawling:", args.l)
+    print("Path to save the crawled data:", args.p)
+
+
+
+    spider = Spider(args.url, r=args.r, p=args.p, l=args.l)
+    spider.fetch(spider.url, depth=0)
+    # soup = spider.run()
+    # print(soup.prettify())
