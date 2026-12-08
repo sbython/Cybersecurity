@@ -1,0 +1,11 @@
+#! /usr/bin/env python3
+
+import sys
+import os
+
+if __name__ == "__main__":
+    print("Welcome to scorpion, extract EXIF data from imagees!")
+    arg = sys.argv
+    for img in arg[1:]:
+        print(f"Extracting EXIF data from {img}...")
+        

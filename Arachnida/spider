@@ -4,6 +4,8 @@ import requests
 import argparse
 # for handeling ctl+C
 import sys
+from urllib.parse import urlsplit
+from pathlib import Path
 
 from crawler import Spider
 
@@ -20,12 +22,22 @@ if __name__ == "__main__":
     parser.add_argument("-p",help="Path to save the crawled data", default="./data/")
     args = parser.parse_args()  
 
-    print("Starting the web crawler...")
-    print("Crawling URL:", args.url)
-    print("Recursively crawl links:", args.r)
-    print("Maximum depth for recursive crawling:", args.l)
-    print("Path to save the crawled data:", args.p)
-
+    if args.l < 0:
+        print(f"{COLOR_ERROR}Error: Depth limit must be a non-negative integer.{COLOR_RESET}")
+        sys.exit(1)
+    try:
+        parsed_url = urlsplit(args.url)
+        if parsed_url.scheme not in ("http", "https") or not parsed_url.hostname:
+            print(f"{COLOR_ERROR}Error: URL must start with http:// or https://{COLOR_RESET}")
+            sys.exit(1)
+    except ValueError as e:
+        print(f"{COLOR_ERROR}Error: Could not parse URL {args.url}: {e}{COLOR_RESET}")
+        sys.exit(1)
+    try:
+        Path(args.p).mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        print(f"{COLOR_ERROR}Error: Could not create directory {args.p}: {e}{COLOR_RESET}")
+        sys.exit(1)
 
     try:
         spider = Spider(args.url, r=args.r, p=args.p, l=args.l)
@@ -34,6 +46,5 @@ if __name__ == "__main__":
         print(f"{COLOR_ERROR}Crawling interrupted by user.{COLOR_RESET}")
         sys.exit(130)
     except Exception as e:
-        print(f"{COLOR_ERROR}An error occurred: {e}{COLOR_RESET}")
-    # soup = spider.run()
-    # print(soup.prettify())
+        print(f"{COLOR_ERROR}Error occurred: {e}{COLOR_RESET}")
+        sys.exit(1)

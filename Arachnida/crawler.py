@@ -1,10 +1,8 @@
-import mimetypes
 from uuid import uuid4
 
 import requests
 import bs4
 from urllib.parse import urldefrag, urlsplit, urljoin
-from collections import deque
 
 COLOR_INFO = "\033[94m"
 COLOR_SUCCESS = "\033[92m"
@@ -20,14 +18,13 @@ allowed_types = {
 
 class Spider:
     def __init__(self, url  ,r, p , l ):
-        self.url = url
+        self.url, _ = urldefrag(url)
         self.allowed_host = urlsplit(url).hostname
         self.recursive = r
         self.path = p
         self.limit = l
-        self.visited = set()
-        self.visited.add(url)
-        self.queue = {url: 0}
+        self.queue = {self.url: 0}
+        self.processed_urls = {}
         self.seen_images = set()
 
     def extract_links(self, soup , depth,  Plink):
@@ -40,19 +37,17 @@ class Spider:
         next_depth = depth + 1
         for linke in soup.find_all('a', href=True):
             link = linke['href']
-            link, _ = urldefrag(link)  # Remove fragment from the link
             link = urljoin(Plink, link)  # Convert relative URL to absolute URL
+            link, _ = urldefrag(link)  # Remove fragment from the link
             parsed = urlsplit(link)
             # Check if the link is an absolute URL
             if parsed.scheme not in ("http", "https") or parsed.hostname != self.allowed_host:
-                continue
-            previous_depth = self.queue.get(link) or  -1
-            if self.queue.get(link) is None or previous_depth <= depth + 1:
-                self.visited.add(link)
-                self.queue[link] = depth + 1
+                continue 
+            if self.queue.get(link, float('inf')) > next_depth:
+                self.queue[link] = next_depth
                 print(f"{COLOR_INFO}Found link: {link}{COLOR_RESET}")
                 try:
-                    self.fetch(link, depth + 1)
+                    self.fetch(link, next_depth)
                 except Exception as e:
                     print(f"{COLOR_ERROR}Failed to fetch {link}: {e}{COLOR_RESET}")
         return 
@@ -64,12 +59,9 @@ class Spider:
             img_url = img.get('src')
             if not img_url or not img_url.strip():
                 continue
-            img_url = urljoin(Plink, img_url)
-            img_url, _ = urldefrag(img_url)
+            img_url = urljoin(Plink, img_url.strip())  # Convert relative URL to absolute URL
+            img_url, _ = urldefrag(img_url)  # Remove fragment (example: #section) from the image URL
             parsed = urlsplit(img_url)
-            # Check if the image URL is an absolute URL
-            if not  parsed.scheme  and not parsed.netloc :
-                parsed = urlsplit(img_url)
             if img_url not in self.seen_images and parsed.scheme in ("http", "https"):
                 print(f"{COLOR_INFO}Found image: {img_url}{COLOR_RESET}")
                 self.seen_images.add(img_url)
@@ -99,20 +91,32 @@ class Spider:
             return
         response = requests.get(link, timeout=30)
         response.raise_for_status()
+        page_url, _ = urldefrag(response.url)
+        if urlsplit(page_url).hostname != self.allowed_host:
+            print(f"{COLOR_ERROR}Skipping {page_url} as it is outside the allowed host{COLOR_RESET}")
+            return
+        if self.processed_urls.get(page_url, float("inf")) <= depth:
+            return
         if response.status_code == 200:    
             content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
             if content_type not in ("text/html", "application/xhtml+xml"):
                 print(f"{COLOR_ERROR}Unsupported content type {content_type} for {response.url}{COLOR_RESET}")
-                return
+                return 
+            self.processed_urls[page_url] = depth
             soup =  self.parse(response.text)
             if self.recursive:
-                self.extract_links(soup, depth, response.url)
+                self.extract_links(soup, depth, page_url)
             else:
-                self.crawl(soup, response.url)
-            return response.text
+                self.crawl(soup, page_url)
+            return 
         else:
             raise Exception(f"Failed to fetch {link}: {response.status_code}")
 
     def parse(self, html):
         soup = bs4.BeautifulSoup(html, 'html.parser')
         return soup
+    def run(self):
+        try:
+            self.fetch(self.url, 0)
+        except Exception as e:
+            print(f"{COLOR_ERROR}Failed to fetch {self.url}: {e}{COLOR_RESET}")
