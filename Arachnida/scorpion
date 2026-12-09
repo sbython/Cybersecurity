@@ -2,10 +2,43 @@
 
 import sys
 import os
+from PIL import Image, ExifTags
+allowed_types = (".jpg",".png",".gif",".bmp")
 
 if __name__ == "__main__":
     print("Welcome to scorpion, extract EXIF data from imagees!")
-    arg = sys.argv
-    for img in arg[1:]:
+    arg = sys.argv[1:]
+    if len(arg) < 1:
+        print("Usage: scorpion <image1> <image2> ...")
+        sys.exit(1) 
+    
+    for img in arg:
+        # Check if image is valid
+        if not os.path.isfile(img):
+            # check if the file exists
+            print(f"Error: {img} is not a existing file.")
+            continue
+        else:
+            # Check if the file is an image by checking the extension
+            if not img.lower().endswith(allowed_types):
+                print(f"Error: {img} is not a valid mime type file.")
+                continue
+        print("_____________________________________________")
         print(f"Extracting EXIF data from {img}...")
+        print()
+        with Image.open(img) as image:
+            print("Format:", image.format)
+            print("Dimensions:", image.size)
+            print("Color mode:", image.mode)
+            exif_data = image._getexif()
+            print()
+            if exif_data is not None:
+                print("EXIF data:")
+                for tag, value in exif_data.items():
+                    tag_name = ExifTags.TAGS.get(tag, tag)
+                    print(f"\t{tag_name}: {value}")
+            else:
+                print("No EXIF data found.")
         
+        print("_____________________________________________")
+    
